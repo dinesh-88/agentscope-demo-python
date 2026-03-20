@@ -45,7 +45,10 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Add AGENTSCOPE_API_KEY (optional for local-only run)
+# Set required keys
+export OPENAI_API_KEY="your_openai_api_key"
+export AGENTSCOPE_API_KEY="your_agentscope_api_key"
+export AGENTSCOPE_BASE_URL="https://api.agentscope.dev"
 .venv/bin/python main.py
 ```
 
@@ -66,4 +69,6 @@ cp .env.example .env
 ## Notes
 
 - Tracing is enabled only when `AGENTSCOPE_API_KEY` is set.
-- Without the key, the script still runs and demonstrates local behavior.
+- `OPENAI_API_KEY` is required for Router/Extractor/Answer LLM calls.
+- `AGENTSCOPE_BASE_URL` defaults to `https://api.agentscope.ai` if not set.
+- Without `AGENTSCOPE_API_KEY`, the script still runs and demonstrates local behavior (without trace upload).
