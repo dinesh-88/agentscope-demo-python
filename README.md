@@ -1,74 +1,142 @@
-# AgentScope Python Demo
+# AI Data Analyst - Multi-Agent Pipeline (AgentScope Demo)
 
-A deterministic multi-agent AgentScope demo that produces both success and failure traces.
+Full-stack demo with a five-agent backend pipeline, per-agent tracing spans, and a Next.js UI.
 
-## What this demo does
+## Architecture
 
-The pipeline runs this chain for each scenario:
+Backend agents run in sequence:
 
-User Query -> Router Agent -> Info Extractor Agent -> Knowledge Tool -> Answer Generator -> Final Response
+1. `ingestion_agent(file)`
+2. `analysis_agent(data, prompt)`
+3. `visualization_agent(analysis)`
+4. `narrator_agent(analysis)`
+5. `critic_agent(analysis)`
 
-Each run is traced with spans:
+Each step emits a span:
 
-- `run`
-- `router` (`llm_call`)
-- `extractor` (`llm_call`)
-- `tool_call` (`tool`)
-- `answer` (`llm_call`)
+```json
+{
+  "agent": "analysis_agent",
+  "input": {},
+  "output": {},
+  "confidence": 0.87,
+  "status": "success",
+  "timestamp": "2026-04-05T10:00:00Z"
+}
+```
 
-## Scenarios
+Spans are collected into an AgentScope-compatible trace envelope and keyed by `trace_id`.
 
-1. `success_case`
-- Input: `I want to refund my order #1234`
-- Expected: success
+## Frontend UX
 
-2. `invalid_json_failure`
-- Input: `My order 5678 is broken`
-- Injection: malformed extractor JSON
-- Expected insight/error: `SCHEMA_VALIDATION_ERROR`
+- Upload CSV + question input
+- Run progress bar with active agent stage
+- Tracing mode switch:
+  - SDK-native (`/analyze`)
+  - Wrapped orchestration (`/analyze_wrapped`)
+- Results page:
+  - insights
+  - charts
+  - summary (critic warnings highlighted)
+  - agent confidence panel
+  - agent workflow graph
+  - `Debug in AgentScope` button
 
-3. `tool_failure_retry_latency`
-- Input: `Where is my order?`
-- Injection: slow tool + random failure + 3 retries
-- Expected insights: `LATENCY_BOTTLENECK`, `RETRY_OVERHEAD`, `COST_SPIKE`
+## Project Structure
 
-Optional:
+```text
+/backend
+  main.py
+  pipeline.py
+  tracing.py
+  /agents
+  /data
+/frontend
+  /app
+  /components
+  /public
+```
 
-4. `large_prompt_optional`
-- Enable with `RUN_LARGE_PROMPT_SCENARIO=1`
-- Expected insight/error: `PROMPT_TOO_LARGE`
+## API
 
-## Quickstart
+### `POST /analyze`
+
+Multipart form:
+
+- `file` (CSV)
+- `prompt` (string)
+- `simulate_failure` (boolean form field)
+
+Also supports query flag: `?simulate_failure=true`
+
+Tracing behavior:
+- SDK-native multi-agent tracing (no explicit orchestration wrapper)
+
+### `POST /analyze_wrapped`
+
+Same input/output contract as `/analyze`.
+
+Tracing behavior:
+- Explicit single parent orchestration run via `observe_run(...)`
+- Useful for comparing trace topology against SDK-native mode
+
+Response:
+
+```json
+{
+  "insights": [],
+  "summary": "",
+  "charts": [],
+  "trace_id": "",
+  "debug_url": "",
+  "critic_issues": [],
+  "agent_confidence": {},
+  "comparison": null
+}
+```
+
+### `GET /trace/{trace_id}`
+
+Returns full trace envelope (for debugging/dev tooling).
+
+## Failure Simulation
+
+When `simulate_failure=true`:
+
+- `ingestion_agent` may drop a random column
+- `analysis_agent` may inject a hallucinated correlation
+- `critic_agent` flags reliability issues
+
+## Run Backend
 
 ```bash
+cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Set required keys
-export OPENAI_API_KEY="your_openai_api_key"
-export AGENTSCOPE_API_KEY="your_agentscope_api_key"
-export AGENTSCOPE_BASE_URL="https://api.agentscope.dev"
-.venv/bin/python main.py
+uvicorn main:app --reload --port 8000
 ```
 
-## Deterministic behavior
+Required in `backend/.env` for tracing:
 
-- Global seed: `random.seed(42)`
-- Scenario-local seeds keep retries and latency behavior stable between runs.
+- `AGENTSCOPE_API_KEY=...`
+- `AGENTSCOPE_BASE_URL=...` (optional, defaults to `https://api.agentscope.ai`)
 
-## Project structure
+## Run Frontend
 
-- `main.py`: scenario runner, tracing, retries, insight generation
-- `agents/router.py`: intent routing
-- `agents/extractor.py`: structured extraction + schema validation
-- `agents/tools.py`: simulated knowledge lookup with latency/failure
-- `agents/answer.py`: final response generation
-- `agentscope_demo_multi_agent.md`: original demo instructions
+```bash
+cd frontend
+npm install
+cp .env.example .env.local
+npm run dev
+```
 
-## Notes
+Open `http://localhost:3000`.
 
-- Tracing is enabled only when `AGENTSCOPE_API_KEY` is set.
-- `OPENAI_API_KEY` is required for Router/Extractor/Answer LLM calls.
-- `AGENTSCOPE_BASE_URL` defaults to `https://api.agentscope.ai` if not set.
-- Without `AGENTSCOPE_API_KEY`, the script still runs and demonstrates local behavior (without trace upload).
+## Sample CSV
+
+- `backend/data/sample_revenue.csv`
+- `frontend/public/sample_revenue.csv`
+
+Columns: `date`, `revenue`, `region`

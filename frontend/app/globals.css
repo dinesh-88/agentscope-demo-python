@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top left, #e6f7f5 0%, #f5f7fa 45%, #f8fafc 100%);
+  color: #101828;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

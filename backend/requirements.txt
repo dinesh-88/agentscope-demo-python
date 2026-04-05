@@ -1,0 +1,8 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.1
+python-multipart==0.0.20
+pandas==2.2.3
+openai==1.76.2
+python-dotenv==1.1.0
+pydantic==2.11.3
+agentscope-sdk==0.1.13
